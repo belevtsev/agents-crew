@@ -1,0 +1,18 @@
+api_version = 1
+id = "archify"
+name = "Archify Renderer"
+description = "Bundled Node.js Archify 3.4.0 renderer for editable HTML and SVG diagrams."
+clients = ["codex", "claude", "gemini", "cursor", "antigravity"]
+platforms = ["linux", "darwin"]
+
+[capabilities]
+opt_in_required = false
+mcp_server = false
+hooks = []
+
+[install]
+kind = "archive"
+shared_dir = "addons/archify"
+
+[doctor]
+command = "bin/doctor.sh"

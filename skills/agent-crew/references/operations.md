@@ -2,7 +2,7 @@
 
 - Use `jira` for lookups, field discovery and explicitly authorized writes followed by readback. Use `jira_writer` only to draft tickets and comments from supplied facts. Skip it for exact text supplied for posting.
 - Use `github` to gather pull request data, base and head revisions, the diff or the read-only command that prints it, and CI evidence. If it lacks `gh` and an approved integration, use the coordinator's authorized read-only integration and pass sourced facts and gaps to the reviewer.
-- For diagrams, assign `diagram_writer` the reader's question, evidence and requested formats. For rendering, resolve the [guide](archify.md) and [launcher](../archify/bin/archify.mjs) from the installed Agent Crew files and give the writer their absolute paths. Supply trusted project tooling when explicitly required. For read-only work, request a draft in the response.
+- For diagrams, assign `diagram_writer` the reader's question, evidence and requested formats. Draft in Mermaid by default. For Archify rendering, follow the [guide](archify.md) and pass the absolute path to the installed Archify addon launcher (`${XDG_DATA_HOME:-$HOME/.local/share}/agent-crew/addons/archify/bin/archify.mjs`) when available, or trusted project tooling when explicitly required. For read-only work, request a draft in the response.
 - Use `docs_writer` for repository Markdown, architecture decisions and specifications. Supply verified source material and the audience.
 
 ## Local Git operations

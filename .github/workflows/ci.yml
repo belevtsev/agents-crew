@@ -121,19 +121,19 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Skip a documentation-only pull request
+      - name: Skip when Pixel Office is unaffected
         id: scope
         shell: bash
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.base_ref }}
         run: |
-          # The same rule as the test jobs. The git part is empty only for documentation.
+          # Skip macOS WebKit scenarios on PRs into main when only docs or unrelated addons/evals changed.
           # Any doubt or error runs the scenarios.
           if [ "$EVENT" = pull_request ] && [ "$BASE" = main ] && git rev-parse -q --verify HEAD^2 >/dev/null &&
               git diff --name-only --no-renames -z HEAD^1 HEAD > "$RUNNER_TEMP/changed" &&
-              [ "$(python3 tools/ci_scope.py --part git --null < "$RUNNER_TEMP/changed")" = none ]; then
-            echo "Only documentation changed, so the WebKit scenarios do not run."
+              [ "$(python3 tools/ci_scope.py --needs-pixel-office --null < "$RUNNER_TEMP/changed")" = false ]; then
+            echo "Pixel Office and Core did not change, so the WebKit scenarios do not run."
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi

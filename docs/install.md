@@ -121,7 +121,7 @@ The doctor command exits `0` when it reports no warnings or errors. Findings, un
 
 ## Try a checkout
 
-From the checked-out branch, use Python 3.11 or newer to build and inspect the local package. The `--bundle` option keeps installation offline, including the Archify runtime. The commands below install for Codex and Claude Code. For other clients, replace `both` with their [target names](#additional-clients-in-checkout-builds), for example `antigravity`.
+From the checked-out branch, use Python 3.11 or newer to build and inspect the local package. The `--bundle` option keeps Core installation offline; pass `--addon archify --addon-bundle dist/agent-crew-addon-archify.tar.gz` to install the optional Archify renderer offline as well. The commands below install for Codex and Claude Code. For other clients, replace `both` with their [target names](#additional-clients-in-checkout-builds), for example `antigravity`.
 
 ```sh
 python3 -m venv .venv
@@ -488,7 +488,7 @@ Ask `/agent-crew` to draw a diagram. The coordinator assigns `agent-crew:diagram
 
 ## What changes
 
-The standalone installer built from this checkout installs `agent-crew` plus 14 native specialist roles per selected client. The coordinator routes requests for a change, batch, audit, clarification, test-first work, or a diagram. The installer and full plugins bundle Archify 3.4.0 inside the Agent Crew skill for Diagram Writer.
+The standalone installer built from this checkout installs `agent-crew` plus 14 native specialist roles per selected client. The coordinator routes requests for a change, batch, audit, clarification, test-first work, or a diagram. Core drafts Mermaid diagrams by default; install the optional [addons](addons.md) (such as `--addon archify` for Archify 3.4.0) into `${XDG_DATA_HOME:-$HOME/.local/share}/agent-crew/addons/` when needed.
 
 The public v2.3.0 release installs `coding-team`, `coding-teams`, `team-audit`, `archify`, `test-first`, and `clarify` plus 14 native specialist roles for each selected client. Its standalone installer places the renderer under the `archify` skill directory. The v2.3.0 Codex marketplace plugin supplies the six skills. Install its native specialists separately with the [matching roles-only installer](#match-the-native-roles-to-the-plugin). See the [diagram quick check](tools.md#archify-diagrams) for both standalone layouts and the rendering requirements.
 

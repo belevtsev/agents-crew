@@ -1,0 +1,16 @@
+api_version = 1
+id = "pixel-office"
+name = "Pixel Office Visualizer"
+description = "Optional macOS arm64 local MCP server and pixel office visualizer plugins for Codex and Claude Code."
+clients = ["codex", "claude"]
+platforms = ["darwin-arm64"]
+
+[capabilities]
+opt_in_required = true
+mcp_server = true
+hooks = ["workflow.enrolled", "plan.published"]
+
+[install]
+kind = "plugin-bundle"
+shared_dir = "addons/pixel-office"
+source_dir = "visualizer"

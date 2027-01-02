@@ -89,18 +89,18 @@ class ClaudeDirectory(unittest.TestCase):
             source_names = set(source.namelist())
             for client in ("codex", "claude"):
                 prefix = f"agent-crew-marketplace/plugins/{client}/skills/"
-                for path in ("agent-crew/archify/runtime.tar.gz", "agent-crew/archify/bin/archify.mjs",
-                             "agent-crew/archify/UPSTREAM.md", "agent-crew/scripts/candidate.sh",
+                for path in ("agent-crew/scripts/candidate.sh",
                              "agent-crew/scripts/push-scope.sh"):
                     with self.subTest(client=client, path=path):
                         self.assertTrue(prefix + path in source_names, f"missing marketplace file: {prefix}{path}")
                         data = source.read(prefix + path)
-                        if path.endswith("/UPSTREAM.md"):
-                            self.assertIn(b"tt-a1i", data)
                         if client == "codex":
                             self.assertEqual(data, directory_zip.read(f"skills/{path}"))
                             self.assertEqual(data, (self.codex / "skills" / path).read_bytes())
                         self.assertNotIn(f"skills/{path}", self.files.keys())
+                for path in ("agent-crew/archify/runtime.tar.gz", "agent-crew/archify/bin/archify.mjs",
+                             "agent-crew/archify/UPSTREAM.md"):
+                    self.assertNotIn(prefix + path, source_names)
 
     def test_catalog_and_role_settings_match_the_marketplace(self):
         skills = {f"skills/{skill}/SKILL.md" for skill in build.SKILLS}

@@ -20,7 +20,7 @@ class BalancedInstallerTests(BalancedFixture):
         names = {"diagram_writer", "diagram-writer"}
         absent = hints()
         self.assertEqual(set(absent), names)
-        expected = "-" if shutil.which("node", path=self.env["PATH"]) else "node unavailable for bundled Archify"
+        expected = "-" if shutil.which("node", path=self.env["PATH"]) else "node unavailable (optional Archify addon)"
         self.assertEqual(absent, dict.fromkeys(names, expected))
         skill = self.root / "external skill"
         self.env["ARCHIFY_HOME"] = str(skill)

@@ -28,10 +28,9 @@ SERVICE_DATA = (
 LOCAL_TOOLS = (
     "The workflows can use Git, the local shell, Node.js, and your project's tests. "
     f"{SERVICE_DATA}\n\n"
-    "Diagram Writer can use the bundled Archify 3.4.0 renderer by tt-a1i. "
-    "The launcher uses Node.js and tar to check and unpack it into a private temporary "
-    "directory with update checks disabled. "
-    f"See the [upstream source and notices]({build.ARCHIFY_DIR}/UPSTREAM.md)."
+    "Diagram Writer drafts editable Mermaid by default. Optional Archify 3.4.0 rendering "
+    "is available through the `archify` addon (`install.sh --addon archify`). "
+    f"See the [addon guide]({REPOSITORY}/blob/main/docs/addons.md)."
 )
 
 

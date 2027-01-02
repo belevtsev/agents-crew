@@ -1544,9 +1544,7 @@ fi
                 self.assertEqual(installed.read_bytes(), (ROOT / "skills" / relative).read_bytes())
             for guide in ("direct-git.md", "isolated-git.md", "batch.md", "clarify.md", "audit.md", "test-first.md"):
                 self.assertTrue((self.skill_base(target) / "agent-crew/references" / guide).is_file(), target)
-            for name in ("bin/archify.mjs", "runtime.tar.gz", "UPSTREAM.md"):
-                self.assertTrue((self.skill_base(target) / ARCHIFY_RESOURCE / name).is_file(), target)
-            self.assertNotIn(f"{target}/skills/{ARCHIFY_RESOURCE}/agents/openai.yaml", files)
+            self.assertFalse((self.skill_base(target) / ARCHIFY_RESOURCE).exists(), target)
             self.assertEqual(len(list(self.role_base(target).glob("*"))), 14)
         self.install(release, "--check")
         listed = self.install(release, "--list-roles")

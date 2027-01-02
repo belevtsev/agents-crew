@@ -23,7 +23,7 @@ Use the main session to coordinate a single change, run several Jira stories in 
 
 Describe what you want the team to do. The coordinator chooses the workflow and assigns specialists for a change, a review, several stories, a read-only audit, requirements clarification, test-first work, or a diagram.
 
-Builds from this checkout include **1 skill and 14 roles** per client. Checkout builds support Codex and Claude Code, with experimental support for Gemini CLI, Cursor, and Antigravity. The standalone installer and full plugins bundle Archify for Diagram Writer. The [lightweight Claude directory package](docs/install.md#lightweight-claude-directory-plugin) drafts diagrams in Mermaid by default. The published [v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client.
+Builds from this checkout include **1 skill and 14 roles** per client. Checkout builds support Codex and Claude Code, with experimental support for Gemini CLI, Cursor, and Antigravity. Core drafts diagrams in Mermaid by default; optional [addons](docs/addons.md) add the shared Archify 3.4.0 renderer (`--addon archify`), the macOS pixel office (`addons/pixel-office`), and opt-in project learning (`--addon learning`). The published [v2.3.0 release](https://github.com/belevtsev/agent-crew/releases/tag/v2.3.0) includes **6 skills and 14 roles** per client.
 
 ## When to use it
 
@@ -239,4 +239,4 @@ See how the [plugins handle project data](PRIVACY.md) and how to [report a vulne
 
 ## License
 
-The [MIT License](LICENSE) covers this project’s own source, prompts, skills, documentation and Archify launcher, including the project-owned material in the original Agents v1.1.0 release. The v1.1.0 tag and release archive omitted the `LICENSE` file. The v1.2.0 tag and release archive include it. The bundled Archify runtime retains its [upstream licenses and notices](skills/agent-crew/archify/UPSTREAM.md).
+The [MIT License](LICENSE) covers this project’s own source, prompts, skills, documentation and Archify launcher, including the project-owned material in the original Agents v1.1.0 release. The v1.1.0 tag and release archive omitted the `LICENSE` file. The v1.2.0 tag and release archive include it. The optional Archify addon runtime retains its [upstream licenses and notices](addons/archify/UPSTREAM.md).

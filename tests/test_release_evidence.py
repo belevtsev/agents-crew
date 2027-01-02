@@ -87,21 +87,15 @@ class ReleaseAssets(unittest.TestCase):
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_bundle_digest"):
             gate.read_assets(self.root, self.settings, "balanced")
 
-    def test_only_both_pinned_regular_runtime_members_get_the_larger_budget(self):
+    def test_only_expected_core_members_within_budget_are_accepted(self):
         originals = build.payload()
-        codex = "codex/skills/agent-crew/archify/runtime.tar.gz"
-        claude = "claude/skills/agent-crew/archify/runtime.tar.gz"
         self.enterContext(patch.object(build, "payload", return_value=originals))
         for change, path, body, reason in (
             ("missing", "LICENSE", None, "asset_missing_member"),
             ("duplicate", "LICENSE", b"x", "asset_unexpected_member"),
+            ("symlink", "LICENSE", None, "asset_unexpected_member"),
             ("unexpected", "LICENSE.txt", b"x", "asset_unexpected_member"),
-            ("missing", codex, None, "asset_missing_member"),
-            ("duplicate", codex, b"x", "asset_unexpected_member"),
-            ("symlink", codex, None, "asset_unexpected_member"),
-            ("altered", codex, b"x" * len(originals[codex]), "asset_runtime_digest"),
-            ("altered", claude, b"x", "asset_runtime_digest"),
-            ("oversized", codex, b"x" * 6_000_001, "asset_manifest_size"),
+            ("unexpected", "codex/skills/agent-crew/archify/runtime.tar.gz", b"x" * 1_000_001, "asset_unexpected_member"),
             ("unexpected", "codex/skills/archify/runtime.tar.gz", b"x" * 1_000_001, "asset_unexpected_member"),
             ("unexpected", "codex/skills/coding-team/archify/runtime.tar.gz", b"x" * 1_000_001,
              "asset_unexpected_member"),
@@ -123,7 +117,7 @@ class ReleaseAssets(unittest.TestCase):
                         entry = tarfile.TarInfo(name)
                         if content is None:
                             entry.type = tarfile.SYMTYPE
-                            entry.linkname = claude
+                            entry.linkname = "manifest.tsv"
                         else:
                             entry.size = len(content)
                         archive.addfile(entry, BytesIO(content or b""))
@@ -136,10 +130,10 @@ class ReleaseAssets(unittest.TestCase):
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_file_size"):
             gate.read_assets(self.root, self.settings, "balanced")
         (self.root / "install.sh").write_bytes(built_assets("balanced")["install.sh"])
-        self.archive.write_bytes(b"x" * 35_000_001)
+        self.archive.write_bytes(b"x" * (gate.MAX_ARCHIVE + 1))
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_file_size"):
             gate.read_assets(self.root, self.settings, "balanced")
-        self.archive.write_bytes(gzip.compress(b"\0" * 38_000_001))
+        self.archive.write_bytes(gzip.compress(b"\0" * (gate.MAX_EXPANDED + 1)))
         with self.assertRaisesRegex(gate.InvalidEvidence, "asset_expanded_size"):
             gate.read_assets(self.root, self.settings, "balanced")
 
@@ -153,7 +147,7 @@ class ReleaseFixture(unittest.TestCase):
         cls.checkout = Path(temp.name)
         for name in ("LICENSE", "VERSION", "PUBLISHED_VERSION", ".gitignore"):
             shutil.copyfile(gate.ROOT / name, cls.checkout / name)
-        for folder in ("tools", "evals", "installer", "platforms", "roles", "skills"):
+        for folder in ("addons", "tools", "evals", "installer", "platforms", "roles", "skills"):
             shutil.copytree(gate.ROOT / folder, cls.checkout / folder,
                             ignore=shutil.ignore_patterns("__pycache__"))
         env = {"PATH": os.environ["PATH"], "HOME": temp.name, "GIT_CONFIG_NOSYSTEM": "1"}

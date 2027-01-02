@@ -58,11 +58,9 @@ SKILLS = {PUBLIC_SKILL}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:[-.][a-zA-Z0-9.-]+)?")
 BUNDLE_FILES = {"installer_sha256": "install.sh", "bundle_sha256": "agent-crew.tar.gz"}
-MAX_ARCHIVE = 35_000_000
-MAX_EXPANDED = 38_000_000
-MAX_RUNTIME = 6_000_000
+MAX_ARCHIVE = 2_000_000
+MAX_EXPANDED = 8_000_000
 MAX_MEMBER = 1_000_000
-RUNTIMES = {f"{client}/skills/{PUBLIC_SKILL}/archify/runtime.tar.gz" for client in build.PLATFORMS}
 TRIALS = {"standard": 3, "high-risk": 3, "jira-read": 1}
 COMMON_CHECKS = {
     "native_turn", "root.model", "root.effort", "checkout_scope",
@@ -199,7 +197,7 @@ def read_assets(directory: Path, settings: dict, variant: str, builder=build) ->
                 "asset_file_size")
     hashes = {kind: digest(path) for kind, path in files.items()}
     # Bound decompression before tarfile processes any extended headers. Never
-    # extract a path. Only the exact pinned per-client runtimes get a larger budget.
+    # Bound decompression before tarfile processes any extended headers. Never extract a path.
     with gzip.open(files["bundle_sha256"], "rb") as stream:
         payload = stream.read(MAX_EXPANDED + 1)
     require(len(payload) <= MAX_EXPANDED, "asset_expanded_size")
@@ -211,17 +209,14 @@ def read_assets(directory: Path, settings: dict, variant: str, builder=build) ->
         for index, entry in enumerate(bundle):
             require(entry.isfile() and entry.name in remaining, "asset_unexpected_member")
             remaining.remove(entry.name)
-            limit = MAX_RUNTIME if entry.name in RUNTIMES else MAX_MEMBER
-            require(index < 500 and 0 <= entry.size <= limit, "asset_manifest_size")
+            require(index < 500 and 0 <= entry.size <= MAX_MEMBER, "asset_manifest_size")
             if entry.name == "roles.tsv":
                 require(entry.size <= 100_000, "asset_roles_type")
             content = bundle.extractfile(entry)
             require(content is not None, "asset_member_missing")
             data = content.read()
             identical &= data == expected[entry.name]
-            if entry.name in RUNTIMES:
-                require(build.digest(data) == build.ARCHIFY_SHA256, "asset_runtime_digest")
-            elif entry.name == "roles.tsv":
+            if entry.name == "roles.tsv":
                 roles = data.decode("utf-8")
     require(roles is not None, "asset_roles_missing")
     require(not remaining, "asset_missing_member")

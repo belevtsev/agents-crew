@@ -9,7 +9,7 @@ A maintainer authorizes a release of one reviewed commit on `main`. The delivera
 3. Use a reviewed pull request. Require the **Validate** workflow to pass for the final pull request revision and the exact release commit on `main`. Its eight `test` jobs cover macOS and Linux, and its `webkit` job runs the browser office scenarios on macOS. A pull request into `main` that changes only `README.md`, `PRIVACY.md`, `PUBLISHED_VERSION` and `docs/*.md` runs a reduced selection in the `test` jobs and skips the WebKit scenarios. Every other pull request and every push to `main` runs everything.
 4. Confirm public visibility and immutable releases, and that private vulnerability reporting is enabled for [SECURITY.md](../SECURITY.md). Check the repository, workflow logs and artifacts for private data. If a tag or asset points elsewhere, preserve it and investigate.
 
-For a bundled Archify update, verify the [pinned upstream source](../skills/agent-crew/archify/UPSTREAM.md), licenses, launcher digest, and clean installation on all five clients. Check the output with the bundled renderer and a supported browser. Verify that custom skills, locally changed files, and rollback remain safe.
+For an Archify addon update, verify the [pinned upstream source](../addons/archify/UPSTREAM.md), licenses, launcher digest, and clean installation on all five clients. Check the output with the addon renderer and a supported browser. Verify that custom skills, locally changed files, and rollback remain safe.
 
 ## 2. Verify the release candidate
 
@@ -46,9 +46,9 @@ python3 tools/release_gate.py preflight --commit "$commit" \
   --candidate "$out/dist" --baseline "$out/control"
 ```
 
-Preflight requires the exact repository root and full SHA. It checks the index, working tree, untracked files and ignored evaluator inputs. It rebuilds both profiles from a clean export of that revision using its `VERSION`. Every member name and byte must match, including the license, role table, manifest, skill files and the five pinned Archify runtimes, one for each client. Installer and archive SHA-256 digests must match too.
+Preflight requires the exact repository root and full SHA. It checks the index, working tree, untracked files and ignored evaluator inputs. It rebuilds both profiles from a clean export of that revision using its `VERSION`. Every Core member name and byte must match, including the license, role table, manifest and skill files. Installer and archive SHA-256 digests must match too. The optional Archify runtime is packaged separately as `agent-crew-addon-archify.tar.gz` and pinned in `install.sh`.
 
-Each archive may contain at most 500 regular members, 35,000,000 compressed bytes and 38,000,000 expanded bytes. Duplicate entries are rejected. The installer and ordinary files each have a 1,000,000-byte limit, the role table 100,000 bytes and each pinned Archify runtime 6,000,000 bytes.
+Each Core archive may contain at most 500 regular members, 2,000,000 compressed bytes and 8,000,000 expanded bytes. Duplicate entries are rejected. The installer and ordinary files each have a 1,000,000-byte limit and the role table 100,000 bytes.
 
 The integrated visualizer plugin is not part of the release, but its browser office is part of **Validate**. If the `webkit` job fails, the workflow fails and the release workflow rejects the commit. Read the log first. After a runner outage, rerun the failed job in the same run. To reproduce a failure, run the scenarios on a Mac with an unlocked GUI session.
 

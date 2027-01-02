@@ -89,7 +89,7 @@ class PluginPackages(unittest.TestCase):
             self.assertIn(b"For GitHub, Jira, docs or diagrams read [operations](operations.md).", assignments)
             operations = archive.read(root + "agent-crew/references/operations.md")
             self.assertIn(b"](archify.md)", operations)
-            self.assertIn(b"](../archify/bin/archify.mjs)", operations)
+            self.assertIn(b"addons/archify/bin/archify.mjs", operations)
             self.assertIn(b"`verifier`", handoff)
             self.assertIn(b"`risk_reviewer`", handoff)
             self.assertIn(b"](references/clarify.md)", handoff)
@@ -126,7 +126,7 @@ class PluginPackages(unittest.TestCase):
             handoff = archive.read(root + "skills/agent-crew/references/assignments.md")
             self.assertIn(b"omit `model` and `effort`", handoff)
 
-    def test_marketplace_packages_archify_without_a_public_skill(self):
+    def test_marketplace_packages_diagram_guide_without_bundling_archify_runtime(self):
         with ZipFile(io.BytesIO(self.package())) as archive:
             for client in ("codex", "claude"):
                 with self.subTest(client=client):
@@ -136,9 +136,9 @@ class PluginPackages(unittest.TestCase):
                                      {"agent-crew/SKILL.md"})
                     self.assertFalse({path for path in paths if path.startswith("archify/")})
                     self.assertIn("agent-crew/references/archify.md", paths)
-                    self.assertIn("agent-crew/archify/bin/archify.mjs", paths)
-                    self.assertIn("agent-crew/archify/runtime.tar.gz", paths)
-                    self.assertIn("agent-crew/archify/UPSTREAM.md", paths)
+                    self.assertNotIn("agent-crew/archify/bin/archify.mjs", paths)
+                    self.assertNotIn("agent-crew/archify/runtime.tar.gz", paths)
+                    self.assertNotIn("agent-crew/archify/UPSTREAM.md", paths)
 
     def test_marketplace_exposes_one_agent_crew_workflow_with_private_routes(self):
         with ZipFile(io.BytesIO(self.package())) as archive:

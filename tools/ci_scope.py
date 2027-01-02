@@ -41,15 +41,36 @@ PARTS = {
 }
 
 
+NON_PIXEL_OFFICE_PREFIX = re.compile(r"(?:addons/(?:archify|learning)|evals)/[^\x00\\]+")
+NON_PIXEL_OFFICE_FILES = {"tests/test_archify.py", "tests/test_learning_addon.py"}
+
+
 def module(selector):
     return selector.split(".")[0]
 
 
+def _is_doc_path(path):
+    return path in DOC_FILES or (path.isprintable() and bool(DOC_PAGE.fullmatch(path)))
+
+
 def documentation_only(paths):
     """Compare names exactly as Git prints them. A doubtful name is not documentation."""
-    return bool(paths) and all(
-        path in DOC_FILES or (path.isprintable() and DOC_PAGE.fullmatch(path)) for path in paths
-    )
+    return bool(paths) and all(_is_doc_path(path) for path in paths)
+
+
+def _is_non_pixel_office_path(path):
+    if _is_doc_path(path) or path in NON_PIXEL_OFFICE_FILES:
+        return True
+    if not path or not path.isprintable() or ".." in Path(path).parts or path.startswith("/"):
+        return False
+    return bool(NON_PIXEL_OFFICE_PREFIX.fullmatch(path))
+
+
+def needs_pixel_office(paths):
+    """Return False only when every changed path is documentation or an unrelated addon/eval."""
+    if not paths:
+        return True
+    return not all(_is_non_pixel_office_path(path) for path in paths)
 
 
 def selection(paths):
@@ -84,11 +105,19 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--part", choices=(*PARTS, "rest"))
+    parser.add_argument("--needs-pixel-office", action="store_true",
+                        help="print true or false for whether Pixel Office / WebKit checks are needed")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--full", action="store_true", help="select the whole part")
     source.add_argument("--null", action="store_true", help="read NUL-separated changed paths from standard input")
     parser.add_argument("paths", nargs="*", metavar="PATH", help="a changed path, for local use")
     args = parser.parse_args(arguments)
+    if args.needs_pixel_office:
+        if args.part or args.full or not args.null or args.paths:
+            parser.error("--needs-pixel-office requires --null and no --part, --full or paths")
+        paths = changed(sys.stdin.buffer.read())
+        print("true" if needs_pixel_office(paths) else "false")
+        return 0
     if args.part:
         if args.paths or not (args.full or args.null):
             parser.error("--part needs --full or --null, and no paths")

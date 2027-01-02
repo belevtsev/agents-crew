@@ -78,11 +78,9 @@ class MultiClientBuildTests(unittest.TestCase):
             self.assertEqual(len(agents), 14, client)
             self.assertIn(f"{client}/skills/agent-crew/SKILL.md", self.files)
             self.assertIn(f"{client}/skills/agent-crew/references/roles.tsv", self.files)
-            self.assertIn(f"{client}/skills/agent-crew/archify/runtime.tar.gz", self.files)
-            self.assertEqual(
-                build.digest(self.files[f"{client}/skills/agent-crew/archify/runtime.tar.gz"]),
-                build.ARCHIFY_SHA256,
-            )
+            self.assertNotIn(f"{client}/skills/agent-crew/archify/runtime.tar.gz", self.files)
+        archify_files = build._addons_module().addon_payload("archify")
+        self.assertEqual(build.digest(archify_files["runtime.tar.gz"]), build.ARCHIFY_SHA256)
 
     def test_gemini_agent_frontmatter_and_tool_isolation(self) -> None:
         settings = build.platform("gemini")

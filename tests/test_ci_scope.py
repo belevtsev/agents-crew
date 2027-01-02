@@ -194,6 +194,36 @@ class SelectionTests(unittest.TestCase):
                 selected = ci_scope.selection(["docs/any.md" if page == "docs" else page])
                 self.assertIn(module, selected)
 
+    def test_pixel_office_scoping_skips_only_docs_and_unrelated_addons(self):
+        for paths in (
+            ["README.md"],
+            ["docs/addons.md"],
+            ["addons/archify/addon.toml", "tests/test_archify.py"],
+            ["addons/learning/bin/crew-lessons.py", "tests/test_learning_addon.py"],
+            ["evals/premium.toml", "docs/addons.md"],
+        ):
+            with self.subTest(skip=paths):
+                self.assertFalse(ci_scope.needs_pixel_office(paths))
+                result = run("--needs-pixel-office", "--null",
+                             paths=b"".join(p.encode() + b"\0" for p in paths))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.decode().strip(), "false")
+
+        for paths in (
+            [],
+            ["visualizer/go.mod"],
+            ["addons/pixel-office/addon.toml"],
+            ["tools/build.py"],
+            ["skills/agent-crew/SKILL.md"],
+            ["addons/learning/../visualizer/go.mod"],
+        ):
+            with self.subTest(run_webkit=paths):
+                self.assertTrue(ci_scope.needs_pixel_office(paths))
+                result = run("--needs-pixel-office", "--null",
+                             paths=b"".join(p.encode() + b"\0" for p in paths))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.decode().strip(), "true")
+
 
 class WorkflowTests(unittest.TestCase):
     def setUp(self):

@@ -85,27 +85,21 @@ Isolated work stays in its worktree. A requested commit runs on a dedicated task
 
 ### Archify diagrams
 
-The standalone installer and full plugins bundle [Archify 3.4.0](../skills/agent-crew/archify/UPSTREAM.md) for Diagram Writer. The [lightweight Claude directory plugin](install.md#lightweight-claude-directory-plugin) drafts editable Mermaid diagrams by default.
+Core Agent Crew drafts editable Mermaid diagrams by default and bundles no renderer runtime. The optional **`archify` addon** ([Archify 3.4.0](../addons/archify/UPSTREAM.md)) installs a single shared copy of the renderer for all clients:
 
-Start [Agent Crew](install.md#use-the-team-by-default) and ask “Draw how a request moves through the cache. Include the cache miss, the response, and an editable source.” The coordinator gives the diagram writer the launcher path and passes the finished artifact paths to the documentation writer. If the renderer cannot be located, the specialist reports which work is blocked.
+```sh
+sh install.sh --target both --addon archify
+```
+
+Start [Agent Crew](install.md#use-the-team-by-default) and ask “Draw how a request moves through the cache. Include the cache miss, the response, and an editable source.” When the `archify` addon is installed, the coordinator gives the diagram writer the shared launcher path and passes the finished artifact paths to the documentation writer. If the addon is not installed, the specialist delivers an editable draft and reports rendering as unverified.
 
 Rendering requires Node.js 18 or newer and `tar`. A local Chromium browser enables browser checks. When you only need a source draft, ask for that explicitly.
 
-The launcher verifies the packaged runtime before every call, runs it from a temporary directory, and keeps the project as the working directory. It disables the upstream update check. Update the renderer by updating Agent Crew. To check a standalone installation built from this checkout, choose the launcher path for your client.
-
-For Codex, the default launcher path is below.
+The launcher verifies the packaged runtime before every call, runs it from a temporary directory, and keeps the project as the working directory. It disables the upstream update check. Update the renderer by updating the addon. All clients share one launcher path:
 
 ```sh
-archify="$HOME/.agents/skills/agent-crew/archify/bin/archify.mjs"
+archify="${XDG_DATA_HOME:-$HOME/.local/share}/agent-crew/addons/archify/bin/archify.mjs"
 ```
-
-For Claude Code, use its configured skills directory.
-
-```sh
-archify="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/agent-crew/archify/bin/archify.mjs"
-```
-
-For Gemini CLI, Cursor and Antigravity, use `agent-crew/archify/bin/archify.mjs` in the client's [skills folder](install.md#what-changes).
 
 For the published v2.3.0 standalone installer, use `$HOME/.agents/skills/archify/bin/archify.mjs` in Codex or `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills/archify/bin/archify.mjs` in Claude Code.
 
@@ -115,7 +109,7 @@ Run the launcher check in the same shell.
 node "$archify" doctor
 ```
 
-If your Codex skills use another root, use the path from the installer preview. The installer's `--check` verifies files and `--list-roles` checks for `node` on the shell's path. The commands do not start a renderer or browser.
+The installer's `--addon archify --check` verifies installed addon files, `--doctor` checks both Core and installed addons offline, and `--list-roles` checks for `node` on the shell's path. None of these commands start a renderer or browser.
 
 The specialist maintains an editable `.archify.json` source and generates an HTML viewer and SVG exports on request. Use the installed launcher’s `export-svg` command. The internal scripts are available only while the launcher runs. It has no native PNG export. A requested PNG remains outstanding unless an already available, authorized renderer creates it.
 

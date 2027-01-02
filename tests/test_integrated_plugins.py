@@ -79,7 +79,7 @@ class IntegratedPluginContents(unittest.TestCase):
         cls.temp = Path(temp.name)
         cls.source = cls.temp / "source checkout"
         cls.source.mkdir()
-        for name in ("installer", "platforms", "roles", "skills", "tools"):
+        for name in ("addons", "installer", "platforms", "roles", "skills", "tools"):
             shutil.copytree(ROOT / name, cls.source / name, ignore=shutil.ignore_patterns("__pycache__"))
         for name in ("LICENSE", "VERSION"):
             shutil.copyfile(ROOT / name, cls.source / name)
@@ -339,14 +339,12 @@ class IntegratedPluginContents(unittest.TestCase):
                 team = f"{plugin}/skills/agent-crew"
                 instructions = " ".join(self.content(f"{plugin}/{role}").decode().split())
                 self.assertIn("absolute paths", instructions)
-                self.assertIn(boundary, instructions.partition("For rendering")[0])
+                self.assertIn(boundary, instructions.partition("For Archify rendering")[0])
                 operations = self.content(f"{team}/references/operations.md")
                 self.assertIn(b"](archify.md)", operations)
-                self.assertIn(b"](../archify/bin/archify.mjs)", operations)
-                self.assertIn(b"absolute paths", operations)
-                for path in ("references/archify.md", "archify/bin/archify.mjs", "archify/runtime.tar.gz",
-                             "archify/UPSTREAM.md"):
-                    self.assertTrue(self.content(f"{team}/{path}"))
+                self.assertIn(b"addons/archify/bin/archify.mjs", operations)
+                self.assertIn(b"absolute path", operations)
+                self.assertTrue(self.content(f"{team}/references/archify.md"))
 
     def test_claude_preserves_native_role_metadata(self):
         files = release_build.payload()

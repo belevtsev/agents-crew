@@ -1,0 +1,19 @@
+api_version = 1
+id = "learning"
+name = "Governed Project Learning"
+description = "Opt-in, governed per-project lesson store with immutable drafts, executable checks, risk-tiered approval, and outcome tracking."
+clients = ["codex", "claude"]
+platforms = ["linux", "darwin"]
+
+[capabilities]
+opt_in_required = true
+mcp_server = false
+hooks = ["review.completed", "repair.succeeded"]
+
+[install]
+kind = "archive"
+shared_dir = "addons/learning"
+skill_dir = "skills/agent-crew-learning"
+
+[doctor]
+command = "bin/crew-lessons.py"

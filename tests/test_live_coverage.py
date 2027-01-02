@@ -464,7 +464,7 @@ class SupplementalEvidenceTests(unittest.TestCase):
         node = shutil.which("node")
         if node:
             with tempfile.TemporaryDirectory() as tmp:
-                cli = TOOLS.parent / "skills/agent-crew/archify/bin/archify.mjs"
+                cli = TOOLS.parent / "addons/archify/bin/archify.mjs"
                 (Path(tmp) / "diagram.json").write_text(json.dumps(draft))
                 validation = subprocess.run(
                     [node, str(cli), "validate", "architecture", "diagram.json", "--quality", "showcase", "--json"],

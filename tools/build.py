@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import hashlib
+import importlib.util
 import io
 import json
 import posixpath
@@ -44,6 +45,7 @@ SKILLS = {SKILL_NAME}
 SKILL_DIR = f"skills/{SKILL_NAME}"
 PLUGIN_SKILL = f"agent-crew:{SKILL_NAME}"
 ARCHIFY_DIR = f"{SKILL_DIR}/archify"
+ARCHIFY_ADDON_DIR = "addons/archify"
 ARCHIFY_SHA256 = "5a50e2d3e0dff35dda30d6926e6fbb7439e30546ab9a8088fee0c3edc514febd"
 EFFORTS = {"low", "medium", "high", "xhigh", "max"}
 ANTIGRAVITY_EXEC_POLICIES = {"off", "auto", "eager", "sandbox"}
@@ -61,6 +63,16 @@ SHARED_DISPATCH = (
     "Role names use underscores in Codex and hyphens elsewhere. "
     "Antigravity read-only roles cannot search, so give them exact file paths or use `context-explorer`."
 )
+
+
+def _addons_module():
+    path = ROOT / "tools/addons.py"
+    spec = importlib.util.spec_from_file_location("_agent_crew_addons", path)
+    if spec is None or spec.loader is None:
+        raise ValueError(f"cannot load addon helper: {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def digest(data: bytes) -> str:
@@ -253,12 +265,6 @@ def skill_files(client: str, catalog: dict) -> dict[str, str]:
         }, sort_keys=False)
     for script in ("find-guidelines.mjs", "route-skills.mjs", "candidate.sh", "push-scope.sh"):
         files[f"{dest}/scripts/{script}"] = read(base / "scripts" / script)
-    archify = ROOT / ARCHIFY_DIR
-    launcher = read(archify / "bin/archify.mjs")
-    if f"const expected = '{ARCHIFY_SHA256}';" not in launcher:
-        raise ValueError("Archify launcher does not match the pinned runtime")
-    files[f"{client}/{ARCHIFY_DIR}/bin/archify.mjs"] = launcher
-    files[f"{client}/{ARCHIFY_DIR}/UPSTREAM.md"] = read(archify / "UPSTREAM.md")
     for path in sorted(base.glob("references/*.md")):
         rendered = render_text(read(path), client, catalog)
         if path.name == "assignments.md" and client in SHARED_CLIENTS:
@@ -329,18 +335,47 @@ def payload(profile: str = "balanced") -> dict[str, bytes]:
     if license_file.is_symlink() or not license_file.is_file() or not license_file.stat().st_size:
         raise ValueError("expected a nonempty local LICENSE")
     result["LICENSE"] = license_file.read_bytes()
-    runtime = ROOT / ARCHIFY_DIR / "runtime.tar.gz"
-    if runtime.is_symlink() or not runtime.resolve().is_relative_to(ROOT):
-        raise ValueError("expected a local Archify runtime")
-    archive_bytes = runtime.read_bytes()
-    if digest(archive_bytes) != ARCHIFY_SHA256:
-        raise ValueError("Archify runtime checksum mismatch")
-    for client in PLATFORMS:
-        result[f"{client}/{ARCHIFY_DIR}/runtime.tar.gz"] = archive_bytes
     result["manifest.tsv"] = "".join(
         f"{digest(result[path])}\t{path}\n" for path in sorted(result)
     ).encode()
     return result
+
+
+def addon_assets() -> tuple[list[tuple[str, bytes, int]], str]:
+    """Validate and build all discovered archive addons and format the installer catalog."""
+    mod = _addons_module()
+    addons_dir = ROOT / "addons"
+    specs = mod.discover_addons(addons_dir=addons_dir, repo_root=ROOT)
+    assets: list[tuple[str, bytes, int]] = []
+    rows: list[str] = []
+    for spec in specs.values():
+        if spec.id == "archify":
+            launcher = read(spec.root / "bin/archify.mjs")
+            if f"const expected = '{ARCHIFY_SHA256}';" not in launcher:
+                raise ValueError("Archify launcher does not match the pinned runtime")
+            runtime = spec.root / "runtime.tar.gz"
+            if runtime.is_symlink() or not runtime.resolve().is_relative_to(ROOT):
+                raise ValueError("expected a local Archify runtime")
+            if digest(runtime.read_bytes()) != ARCHIFY_SHA256:
+                raise ValueError("Archify runtime checksum mismatch")
+        if spec.install_kind == "archive":
+            bundle = mod.archive(mod.addon_payload(spec.id, addons_dir=addons_dir, repo_root=ROOT))
+            filename = f"agent-crew-addon-{spec.id}.tar.gz"
+            assets.append((filename, bundle, 0o644))
+            sha = digest(bundle)
+        else:
+            sha = "-"
+        rows.append(
+            "\t".join((
+                spec.id,
+                spec.install_kind,
+                sha,
+                ",".join(spec.clients),
+                ",".join(spec.platforms),
+                spec.description,
+            )) + "\n"
+        )
+    return assets, "".join(rows)
 
 
 def archive(files: dict[str, bytes]) -> bytes:
@@ -405,19 +440,24 @@ def doctor_catalog(files: dict[str, bytes]) -> dict:
     return clients
 
 
-def render(version: str, files: dict[str, bytes]) -> tuple[bytes, bytes]:
+def render(version: str, files: dict[str, bytes], addons_catalog: str | None = None) -> tuple[bytes, bytes]:
     if not VERSION.fullmatch(version):
         raise ValueError("expected vMAJOR.MINOR.PATCH")
+    if addons_catalog is None:
+        _, addons_catalog = addon_assets()
     bundle = archive(files)
     source = read(ROOT / "installer/install.sh.in")
-    for marker in ("@VERSION@", "@SHA256@", "@DOCTOR@", "@DOCTOR_CATALOG@"):
+    for marker in ("@VERSION@", "@SHA256@", "@DOCTOR@", "@DOCTOR_CATALOG@", "@ADDONS_CATALOG@"):
         if source.count(marker) != 1:
             raise ValueError(f"expected one {marker} marker in the installer")
     doctor = "\n".join(read(ROOT / "installer" / module) for module in ("doctor.py", "doctor_mcp.py"))
     if "AGENTS_DOCTOR" in doctor.splitlines():
         raise ValueError("doctor source collides with the installer heredoc")
+    if "AGENTS_ADDONS" in addons_catalog.splitlines():
+        raise ValueError("addon catalog collides with the installer heredoc")
     script = source.replace("@VERSION@", version).replace("@SHA256@", digest(bundle))
     script = script.replace("@DOCTOR_CATALOG@", repr(doctor_catalog(files))).replace("@DOCTOR@", doctor)
+    script = script.replace("@ADDONS_CATALOG@", addons_catalog.rstrip("\n"))
     return script.encode(), bundle
 
 
@@ -501,10 +541,12 @@ def plugin_archive(version: str, files: dict[str, bytes]) -> bytes:
 
 def build(version: str, output: Path, profile: str) -> None:
     files = payload(profile)
-    script, bundle = render(version, files)
+    addons_built, addons_catalog = addon_assets()
+    script, bundle = render(version, files, addons_catalog)
     assets = [("agent-crew.tar.gz", bundle, 0o644), ("install.sh", script, 0o755)]
     if profile == "balanced":
         assets.append(("agent-crew-plugins.zip", plugin_archive(version, files), 0o644))
+        assets.extend(addons_built)
     output.mkdir(parents=True, exist_ok=True)
     for filename, _, _ in assets:
         path = output / filename

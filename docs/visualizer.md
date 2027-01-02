@@ -2,7 +2,7 @@
 
 [Install Agent Crew with visualization](install.md#agent-crew-with-visualization) · [Privacy policy](../PRIVACY.md)
 
-The optional pixel office shows recorded activity in Codex or Claude Code. It comes with the local macOS arm64 plugin for Apple silicon Macs. Visualization is off by default, and you can use the Agent Crew orchestration skills with it off.
+The optional pixel office ([`pixel-office` addon](addons.md)) shows recorded activity in Codex or Claude Code. It comes with the local macOS arm64 plugin built from `addons/pixel-office/` (using the `visualizer/` Go module) for Apple silicon Macs. Visualization is off by default, and you can use the Agent Crew orchestration skills with it off.
 
 ## Open the office in Codex
 

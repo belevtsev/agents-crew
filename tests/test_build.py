@@ -471,17 +471,18 @@ class BundleTests(unittest.TestCase):
                         if role == "reviewer":
                             self.assertIn("waiver", body, role)
 
-    def test_archify_runtime_is_pinned_in_both_clients(self):
+    def test_archify_runtime_is_pinned_in_shared_addon(self):
         for client in build.PLATFORMS:
             prefix = f"{client}/skills/agent-crew/archify/"
-            self.assertIn(prefix + "runtime.tar.gz", self.files)
-            runtime = self.files[prefix + "runtime.tar.gz"]
-            self.assertEqual(build.digest(runtime), build.ARCHIFY_SHA256)
-            self.assertIn(build.ARCHIFY_SHA256.encode(), self.files[prefix + "bin/archify.mjs"])
-            self.assertIn(build.ARCHIFY_SHA256.encode(), self.files[prefix + "UPSTREAM.md"])
+            self.assertNotIn(prefix + "runtime.tar.gz", self.files)
+        addons_mod = build._addons_module()
+        archify_files = addons_mod.addon_payload("archify")
+        self.assertEqual(build.digest(archify_files["runtime.tar.gz"]), build.ARCHIFY_SHA256)
+        self.assertIn(build.ARCHIFY_SHA256.encode(), archify_files["bin/archify.mjs"])
+        self.assertIn(build.ARCHIFY_SHA256.encode(), archify_files["UPSTREAM.md"])
         with patch.object(Path, "read_bytes", return_value=b"altered"):
             with self.assertRaisesRegex(ValueError, "Archify runtime checksum mismatch"):
-                build.payload()
+                build.addon_assets()
 
     def test_main_defaults_come_from_the_selected_profile(self):
         for profile in ("balanced", "premium"):
@@ -767,7 +768,7 @@ class BundleTests(unittest.TestCase):
             self.assertIn('node "<cli>" export-svg <type> <source.archify.json> <output.svg>', guide)
             self.assertIn("no native PNG export", guide)
             self.assertNotIn("bin/export-svg.mjs", guide)
-            self.assertIn("](../archify/UPSTREAM.md)", guide)
+            self.assertIn("addons/archify/bin/archify.mjs", guide)
             entry = self.files[coding_team + "SKILL.md"].decode()
             operations = self.files[coding_team + "references/operations.md"].decode()
             for instructions in (entry, operations):
@@ -777,8 +778,8 @@ class BundleTests(unittest.TestCase):
             assignments = self.files[coding_team + "references/assignments.md"].decode()
             self.assertIn("For GitHub, Jira, docs or diagrams read [operations](operations.md).", assignments)
             self.assertIn("](archify.md)", operations)
-            self.assertIn("](../archify/bin/archify.mjs)", operations)
-            self.assertIn("absolute paths", operations)
+            self.assertIn("addons/archify/bin/archify.mjs", operations)
+            self.assertIn("absolute path", operations)
             writer = build.native(client, "docs_writer")
             self.assertIn(f"`{role}`", self.files[f"{client}/agents/{writer}.{suffix}"].decode())
 

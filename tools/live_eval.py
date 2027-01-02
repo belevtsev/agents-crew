@@ -226,9 +226,12 @@ def installed_root_defaults(client: str, profile: Path) -> tuple[Any, Any]:
 
 def preflight(
     client: str, env: dict[str, str], installer: Path, bundle: Path, variant: str = "balanced",
+    addon_bundles: tuple[tuple[str, Path], ...] = (),
 ) -> dict[str, tuple[str, str]]:
     cwd = Path(env["HOME"])
     args = ["sh", str(installer), "--target", client, "--bundle", str(bundle), "--balanced"]
+    for addon_id, addon_path in addon_bundles:
+        args.extend(("--addon", addon_id, "--addon-bundle", str(addon_path)))
     if command_exit(args, cwd, env, timeout=90):
         raise EvaluationError("The release installer failed in the scratch home")
     if command_exit(args + ["--check"], cwd, env, timeout=90):
@@ -241,7 +244,10 @@ def preflight(
     if defaults != ROOT_DEFAULTS[client][variant]:
         raise EvaluationError("The scratch installation has unexpected coordinator defaults")
     seen = {p.parent.name for p in skill_dir.glob("*/SKILL.md")}
-    if seen != SKILLS:
+    if addon_bundles:
+        if not SKILLS.issubset(seen):
+            raise EvaluationError("The isolated installation did not expose the expected core skill catalog")
+    elif seen != SKILLS:
         raise EvaluationError("The isolated installation did not expose the expected skill catalog")
     roles = {}
     for path in agent_dir.glob("*.toml" if client == "codex" else "*.md"):
@@ -1114,11 +1120,20 @@ def version_string(binary: str) -> str:
     return found[0] if report.returncode == 0 and found else "unverified"
 
 
+def _resolved_addons(args: argparse.Namespace) -> tuple[tuple[str, Path], ...]:
+    names = getattr(args, "addon", None) or []
+    bundles = getattr(args, "addon_bundle", None) or []
+    return tuple((name, path.resolve(strict=True)) for name, path in zip(names, bundles, strict=True))
+
+
 def args_for(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--client", choices=("codex", "claude"), required=True)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--installer", type=Path, required=True)
+    parser.add_argument("--addon", action="append", default=[], help="optional addon ID to install alongside Core")
+    parser.add_argument("--addon-bundle", type=Path, action="append", default=[],
+                        help="local addon archive paired with --addon")
     parser.add_argument("--baseline-bundle", type=Path)
     parser.add_argument("--baseline-installer", type=Path)
     parser.add_argument("--output", type=Path, required=True)
@@ -1131,6 +1146,8 @@ def args_for(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--auth", choices=("env", "profile", "project"), default="env")
     parser.add_argument("--profile", type=Path, help="separately authenticated disposable native profile")
     args = parser.parse_args(argv)
+    if len(args.addon) != len(args.addon_bundle):
+        parser.error("provide each --addon with a matching --addon-bundle")
     if bool(args.baseline_installer) != bool(args.baseline_bundle):
         parser.error("provide the comparison installer and bundle together")
     if (args.auth == "profile") != (args.profile is not None):
@@ -1159,17 +1176,24 @@ def evaluate(args: argparse.Namespace, report: dict[str, Any]) -> int:
     if not binary:
         raise EvaluationError("The selected client executable is unavailable")
     report["client_version"] = version_string(binary)
+    addon_pairs = _resolved_addons(args)
     variants = [("balanced", args.installer.resolve(strict=True), args.bundle.resolve(strict=True))]
     if args.baseline_bundle is not None:
         variants.append(("premium", args.baseline_installer.resolve(strict=True), args.baseline_bundle.resolve(strict=True)))
     with tempfile.TemporaryDirectory(prefix="agent-crew-live-") as temp:
         root = Path(temp)
         for name, installer, bundle in variants:
-            roles = preflight(args.client, setup_environment(root / f"preflight-{name}"), installer, bundle, name)
-            report["assets"][name] = {
+            roles = preflight(
+                args.client, setup_environment(root / f"preflight-{name}"), installer, bundle, name,
+                addon_bundles=addon_pairs if name == "balanced" else (),
+            )
+            asset_entry = {
                 "installer_sha256": sha256(installer), "bundle_sha256": sha256(bundle),
                 "installed_skills": sorted(SKILLS), "installed_roles": sorted(roles),
             }
+            if name == "balanced" and addon_pairs:
+                asset_entry["addons"] = {aid: sha256(apath) for aid, apath in addon_pairs}
+            report["assets"][name] = asset_entry
         if not args.live:
             report["status"] = "preflight_passed"
             report["live_evidence"] = "not_requested"
